@@ -9,6 +9,23 @@ public class RandomUtil {
     public static int delay() {
         return nextInt(100, 300);
     }
+
+    /**
+     * 重尾分布拟人延时（温和档）：
+     * 约 70% 概率 1~4 秒、22% 概率 5~12 秒、8% 概率 20~40 秒。
+     * 模拟真人偶尔停顿（看消息、切应用），打破固定间隔的周期性，降低风控识别率。
+     * 返回毫秒数，调用方用 TimeUtil.sleep(RandomUtil.humanDelay()) 即可。
+     */
+    public static int humanDelay() {
+        int r = rnd.nextInt(100);
+        if (r < 70) {
+            return nextInt(1000, 4000);
+        } else if (r < 92) {
+            return nextInt(5000, 12000);
+        } else {
+            return nextInt(20000, 40000);
+        }
+    }
     
     public static int nextInt(int min, int max) {
         if (min >= max) return min;

@@ -98,6 +98,9 @@ public class AntMember extends ModelTask {
     private BooleanModelField welfareFundSign;
     private BooleanModelField welfareFundTask;
     private SelectModelField WelfareFundTaskList;
+
+    /** 拟人化：随机跳过(每个子任务约 8% 概率本轮不做，打破每日全做满的机器人特征) */
+    private BooleanModelField humanRandomSkip;
     
     @Override
     public ModelFields getFields() {
@@ -140,6 +143,7 @@ public class AntMember extends ModelTask {
         modelFields.addField(welfareFundSign = new BooleanModelField("welfareFundSign", "福利金 | 签到", true));
         modelFields.addField(welfareFundTask = new BooleanModelField("welfareFundTask", "福利金 | 任务", true));
         modelFields.addField(WelfareFundTaskList = new SelectModelField("WelfareFundTaskList", "福利金任务 | 黑名单列表", new LinkedHashSet<>(), AlipayWelfareFundTaskList::getList));
+        modelFields.addField(humanRandomSkip = new BooleanModelField("humanRandomSkip", "拟人化 | 随机跳过部分任务", true));
 
         // 设置页分组：父开关开启时展开子项，关闭时收起
         modelFields.bindParent("AntMemberTask",
@@ -170,25 +174,34 @@ public class AntMember extends ModelTask {
     @Override
     public void run() {
         try {
+            // 拟人化：随机开始延迟（打破"重启即秒跑"的规律），每天首次运行才延迟
+            if ((humanRandomSkip == null || Boolean.TRUE.equals(humanRandomSkip.getValue()))
+                    && !Status.hasFlagToday("AntMember::warmup")) {
+                Status.flagToday("AntMember::warmup");
+                int warmup = RandomUtil.nextInt(30_000, 120_000);
+                Log.other(TAG + "⏳拟人预热，延迟 " + (warmup / 1000) + " 秒后开始");
+                TimeUtil.sleep(warmup);
+            }
+
             //初始任务列表
             if (!Status.hasFlagToday("BlackList::initMember")) {
                 initMemberTaskListMap(AutoAntMemberTaskList.getValue(), AutoMemberCreditSesameTaskList.getValue(), AntMemberTask.getValue(), sesameAlchemyGrainTask.getValue());
                 Status.flagToday("BlackList::initMember");
             }
             
-            if (memberSign.getValue()) {
+            if (memberSign.getValue() && !shouldSkip("会员签到")) {
                 memberSign();
             }
             
-            if (AntMemberTask.getValue()) {
+            if (AntMemberTask.getValue() && !shouldSkip("会员任务")) {
                 queryPointCert(1, 8);
                 queryAllStatusTaskList();
             }
             
-            if (memberPointExchangeBenefit.getValue()) {
+            if (memberPointExchangeBenefit.getValue() && !shouldSkip("会员积分兑换")) {
                 memberPointExchangeBenefit();
             }
-            if (collectSesame.getValue()) {
+            if (collectSesame.getValue() && !shouldSkip("芝麻粒任务")) {
                 CheckInTaskRpcManager();
                 collectSesame();
             }
@@ -199,12 +212,12 @@ public class AntMember extends ModelTask {
                 sesameInfo();
             }
             // 攒粒任务（炼金页queryListV3 version=alchemy，独立开关）
-            if (sesameAlchemyGrainTask.getValue()) {
+            if (sesameAlchemyGrainTask.getValue() && !shouldSkip("芝麻炼金任务")) {
                 alchemySesameTasks();
             }
             
             //芝麻积攒进度
-            if (SesameGrowthBehavior.getValue()) {
+            if (SesameGrowthBehavior.getValue() && !shouldSkip("攒芝麻分进度")) {
                 //完成攒进度任务
                 handleGrowthGuideTasks();
                 //领取进度球
@@ -214,28 +227,28 @@ public class AntMember extends ModelTask {
 
             }
             // 生活记录
-            if (promise.getValue()) {
+            if (promise.getValue() && !shouldSkip("生活记录坚持做")) {
                 promise();
             }
             // 我的快递任务
-            if (KuaiDiFuLiJia.getValue()) {
+            if (KuaiDiFuLiJia.getValue() && !shouldSkip("我的快递福利加")) {
                 RecommendTask();
                 OrdinaryTask();
             }
-            if (enableGoldTicket.getValue()) {
+            if (enableGoldTicket.getValue() && !shouldSkip("黄金票签到")) {
                 goldTicket();
             }
             // 消费金签到
-            if (signinCalendar.getValue()) {
+            if (signinCalendar.getValue() && !shouldSkip("消费金签到")) {
                 signinCalendar();
             }
-            if (enableGameCenter.getValue()) {
+            if (enableGameCenter.getValue() && !shouldSkip("游戏中心")) {
                 GameCenter.run(Boolean.TRUE.equals(gameCenterCashExchange.getValue()));
             }
-            if (parcelJourney.getValue()) {
+            if (parcelJourney.getValue() && !shouldSkip("包裹游历")) {
                 ParcelJourney.runFromExtension();
             }
-            if (merchantSignIn.getValue() || merchantKMDK.getValue()) {
+            if ((merchantSignIn.getValue() || merchantKMDK.getValue()) && !shouldSkip("商家服务")) {
                 if (MerchantService.transcodeCheck()) {
                     if (merchantSignIn.getValue()) {
                         MerchantService.taskListQueryV2();
@@ -262,23 +275,23 @@ public class AntMember extends ModelTask {
                         pointTreasureBox.getValue());
             }
             // 芝麻粒乐游记(放在最后执行, 避免长耗时任务拖住前面的会员功能)
-            if (sesameLeYouJi.getEnabledField().getValue()) {
+            if (sesameLeYouJi.getEnabledField().getValue() && !shouldSkip("芝麻粒乐游记")) {
                 sesameLeYouJi.run();
             }
             // 鲸探祈福（庄园饲料任务；活动本体待补抓包）
-            if (jingTanBlessing.getEnabledField().getValue()) {
+            if (jingTanBlessing.getEnabledField().getValue() && !shouldSkip("鲸探祈福")) {
                 jingTanBlessing.run();
             }
             // 赚工分
-            if (zhuanGongFen.getEnabledField().getValue()) {
+            if (zhuanGongFen.getEnabledField().getValue() && !shouldSkip("赚工分")) {
                 zhuanGongFen.run();
             }
             // 会员广告任务（独立开关与黑名单，命中1009即退避）
-            if (Boolean.TRUE.equals(enableMemberAdTask.getValue())) {
+            if (Boolean.TRUE.equals(enableMemberAdTask.getValue()) && !shouldSkip("会员广告任务")) {
                 MemberAdTask.run(MemberAdTaskList.getValue());
             }
             // 网商银行福利金（签到+做任务，黑名单候选随任务列表同步）
-            if (Boolean.TRUE.equals(welfareFund.getValue())) {
+            if (Boolean.TRUE.equals(welfareFund.getValue()) && !shouldSkip("网商福利金")) {
                 WelfareFund.run(Boolean.TRUE.equals(welfareFundSign.getValue()),
                         Boolean.TRUE.equals(welfareFundTask.getValue()),
                         WelfareFundTaskList.getValue());
@@ -287,6 +300,27 @@ public class AntMember extends ModelTask {
         catch (Throwable t) {
             Log.printStackTrace(TAG, t);
         }
+    }
+
+    /**
+     * 拟人化随机跳过：开启开关后，每个子任务约 8% 概率本轮跳过。
+     * 跳过仅当天有效（用 Status 当天标记缓存），第二天自动恢复，避免"每天全做满"的机械特征。
+     * 返回 true 表示本轮跳过该任务。
+     */
+    private boolean shouldSkip(String taskName) {
+        if (humanRandomSkip == null || !Boolean.TRUE.equals(humanRandomSkip.getValue())) {
+            return false;
+        }
+        String flag = "AntMember::skip::" + taskName;
+        if (!Status.hasFlagToday(flag)) {
+            boolean skip = RandomUtil.nextInt(1, 100) <= 8;
+            Status.flagToday(flag);
+            if (skip) {
+                Log.other(TAG + "⏭️拟人随机跳过[" + taskName + "]，今天这项不做，明天再补");
+                return true;
+            }
+        }
+        return false;
     }
     
     public static void initMemberTaskListMap(boolean AutoAntMemberTaskList, boolean AutoMemberCreditSesameTaskList, boolean AntMemberTask, boolean sesameAlchemyGrainTask) {
@@ -308,7 +342,7 @@ public class AntMember extends ModelTask {
                 int page = 1;
                 do {
                     jo = new JSONObject(AntMemberRpcCall.queryPointCert(page, 8));
-                    TimeUtil.sleep(500);
+                    TimeUtil.sleep(RandomUtil.humanDelay());
                     if (!MessageUtil.checkResultCode(TAG, jo)) {
                         break;
                     }
@@ -433,7 +467,7 @@ public class AntMember extends ModelTask {
                     JSONObject entrance = jo.getJSONObject("entrance");
                     if (entrance.optBoolean("openApp")) {
                         jo = new JSONObject(AntMemberRpcCall.CreditAccumulateStrategyRpcManager());
-                        TimeUtil.sleep(300);
+                        TimeUtil.sleep(RandomUtil.humanDelay());
                         if (MessageUtil.checkResultCode(TAG, jo)) {
                             if (jo.has("data")) {
                                 JSONObject data = jo.getJSONObject("data");
@@ -467,7 +501,7 @@ public class AntMember extends ModelTask {
             // 攒粒任务（炼金页）标题同步，受「芝麻粒|攒粒任务(炼金页)」功能开关控制
             if (sesameAlchemyGrainTask) {
                 JSONObject alchemyJo = new JSONObject(AntMemberRpcCall.alchemyQueryTasks());
-                TimeUtil.sleep(300);
+                TimeUtil.sleep(RandomUtil.humanDelay());
                 if (MessageUtil.checkResultCode(TAG, alchemyJo) && alchemyJo.has("data")) {
                     JSONObject alchemyData = alchemyJo.getJSONObject("data");
                     if (alchemyData.has("toCompleteVOS")) {
@@ -530,7 +564,7 @@ public class AntMember extends ModelTask {
         try {
             if (!Status.hasFlagToday("member::sign")) {
                 JSONObject jo = new JSONObject(AntMemberRpcCall.queryMemberSigninCalendar());
-                TimeUtil.sleep(500);
+                TimeUtil.sleep(RandomUtil.humanDelay());
                 if (MessageUtil.checkResultCode(TAG, jo)) {
                     if (jo.getBoolean("autoSignInSuccess")) {
                         Log.other("会员任务📅签到[坚持" + jo.getString("signinSumDay") + "天]#获得[" + jo.getString("signinPoint") + "积分]");
@@ -548,7 +582,7 @@ public class AntMember extends ModelTask {
     private void queryPointCert(int page, int pageSize) {
         try {
             JSONObject jo = new JSONObject(AntMemberRpcCall.queryPointCert(page, pageSize));
-            TimeUtil.sleep(500);
+            TimeUtil.sleep(RandomUtil.humanDelay());
             if (!MessageUtil.checkResultCode(TAG, jo)) {
                 return;
             }
@@ -585,7 +619,7 @@ public class AntMember extends ModelTask {
         try {
             do {
                 JSONObject jo = new JSONObject(AntMemberRpcCall.signPageTaskList());
-                TimeUtil.sleep(500);
+                TimeUtil.sleep(RandomUtil.humanDelay());
                 boolean doubleCheck = false;
                 if (!MessageUtil.checkResultCode(TAG + " signPageTaskList", jo)) {
                     return;
@@ -624,7 +658,7 @@ public class AntMember extends ModelTask {
     private void queryAllStatusTaskList() {
         try {
             JSONObject jo = new JSONObject(AntMemberRpcCall.queryAllStatusTaskList());
-            TimeUtil.sleep(500);
+            TimeUtil.sleep(RandomUtil.humanDelay());
             if (!MessageUtil.checkResultCode(TAG, jo)) {
                 return;
             }
@@ -792,7 +826,7 @@ public class AntMember extends ModelTask {
             String targetBusiness = taskConfigInfo.getJSONArray("targetBusiness").getString(0);
             for (int i = left; i <= right; i++) {
                 JSONObject jo = new JSONObject(AntMemberRpcCall.applyTask(name, id));
-                TimeUtil.sleep(300);
+                TimeUtil.sleep(RandomUtil.humanDelay());
                 if (!MessageUtil.checkResultCode(TAG, jo)) {
                     continue;
                 }
@@ -808,7 +842,7 @@ public class AntMember extends ModelTask {
                     bizSubType = targetBusinessArray[0];
                 }
                 jo = new JSONObject(AntMemberRpcCall.executeTask(bizParam, bizSubType));
-                TimeUtil.sleep(300);
+                TimeUtil.sleep(RandomUtil.humanDelay());
                 if (!MessageUtil.checkResultCode(TAG, jo)) {
                     continue;
                 }
@@ -1107,7 +1141,7 @@ public class AntMember extends ModelTask {
             // 芝麻粒余额: 芝麻信用首页 pointEntryVO.pointAmount(仅开启"芝麻粒|领取"时查询)
             if (collectSesame.getValue()) {
                 JSONObject homeJo = new JSONObject(AntMemberRpcCall.queryHome());
-                TimeUtil.sleep(300);
+                TimeUtil.sleep(RandomUtil.humanDelay());
                 if (MessageUtil.checkResultCode(TAG, homeJo)) {
                     JSONObject pointEntry = homeJo.optJSONObject("pointEntryVO");
                     if (pointEntry != null && pointEntry.has("pointAmount")) {
@@ -1117,7 +1151,7 @@ public class AntMember extends ModelTask {
             }
             // 芝麻炼金: queryHome(data.alchemyNum=今日剩余次数, finishAlchemyCount=今日累计已炼次数)
             JSONObject alchemyJo = new JSONObject(AlchemyRpcCall.queryHome());
-            TimeUtil.sleep(300);
+            TimeUtil.sleep(RandomUtil.humanDelay());
             if (MessageUtil.checkResultCode(TAG, alchemyJo)) {
                 JSONObject data = alchemyJo.optJSONObject("data");
                 if (data != null) {
@@ -1406,7 +1440,7 @@ public class AntMember extends ModelTask {
             }
             
             jo = new JSONObject(AntMemberRpcCall.CreditAccumulateStrategyRpcManager());
-            TimeUtil.sleep(300);
+            TimeUtil.sleep(RandomUtil.humanDelay());
             if (!MessageUtil.checkResultCode(TAG, jo)) {
                 return;
             }
@@ -1463,7 +1497,7 @@ public class AntMember extends ModelTask {
                     responseObj = new JSONObject(s);
                     //检查并标记黑名单任务
                     MessageUtil.checkResultCodeAndMarkTaskBlackList("MemberCreditSesameTaskList", taskTitle, responseObj);
-                    TimeUtil.sleep(200);
+                    TimeUtil.sleep(RandomUtil.humanDelay());
                     if (!MessageUtil.checkResultCode(TAG, responseObj)) {
                         Log.error(TAG + "芝麻信用💳领取任务[" + taskTitle + "]失败#" + s);
                         continue;
@@ -1494,7 +1528,7 @@ public class AntMember extends ModelTask {
                 }
                 
                 jo = new JSONObject(AntMemberRpcCall.queryCreditFeedback());
-                TimeUtil.sleep(300);
+                TimeUtil.sleep(RandomUtil.humanDelay());
                 if (!MessageUtil.checkResultCode(TAG, jo)) {
                     return;
                 }
@@ -1507,7 +1541,7 @@ public class AntMember extends ModelTask {
                     String creditFeedbackId = jo.getString("creditFeedbackId");
                     String potentialSize = jo.getString("potentialSize");
                     jo = new JSONObject(AntMemberRpcCall.collectCreditFeedback(creditFeedbackId));
-                    TimeUtil.sleep(300);
+                    TimeUtil.sleep(RandomUtil.humanDelay());
                     if (MessageUtil.checkResultCode(TAG, jo)) {
                         Log.other("收芝麻粒🙇🏻‍♂️领取[" + taskTitle + "]奖励[芝麻粒*" + potentialSize + "]");
                     }
@@ -1531,7 +1565,7 @@ public class AntMember extends ModelTask {
                     },
                     delegatedKeys, 3, 1500);
             jo = new JSONObject(AntMemberRpcCall.queryCreditFeedback());
-            TimeUtil.sleep(300);
+            TimeUtil.sleep(RandomUtil.humanDelay());
             if (!MessageUtil.checkResultCode(TAG, jo)) {
                 return;
             }
@@ -1574,7 +1608,7 @@ public class AntMember extends ModelTask {
     private boolean collectSesameCreditFeedback() {
         try {
             JSONObject jo = new JSONObject(AntMemberRpcCall.queryCreditFeedback());
-            TimeUtil.sleep(300);
+            TimeUtil.sleep(RandomUtil.humanDelay());
             if (!MessageUtil.checkResultCode(TAG, jo)) {
                 return false;
             }
@@ -1588,7 +1622,7 @@ public class AntMember extends ModelTask {
                     String creditFeedbackId = feedback.optString("creditFeedbackId");
                     String potentialSize = feedback.optString("potentialSize");
                     JSONObject res = new JSONObject(AntMemberRpcCall.collectCreditFeedback(creditFeedbackId));
-                    TimeUtil.sleep(300);
+                    TimeUtil.sleep(RandomUtil.humanDelay());
                     if (MessageUtil.checkResultCode(TAG, res)) {
                         Log.other("收芝麻粒🙇🏻‍♂️领取[芝麻粒*" + potentialSize + "]");
                     }
@@ -1611,7 +1645,7 @@ public class AntMember extends ModelTask {
     private void alchemySesameTasks() {
         try {
             JSONObject jo = new JSONObject(AntMemberRpcCall.alchemyQueryTasks());
-            TimeUtil.sleep(300);
+            TimeUtil.sleep(RandomUtil.humanDelay());
             if (!MessageUtil.checkResultCode(TAG, jo) || !jo.has("data")) {
                 return;
             }
@@ -1651,7 +1685,7 @@ public class AntMember extends ModelTask {
                     responseObj = new JSONObject(s);
                     //检查并标记黑名单任务
                     MessageUtil.checkResultCodeAndMarkTaskBlackList("MemberCreditSesameTaskList", taskTitle, responseObj);
-                    TimeUtil.sleep(200);
+                    TimeUtil.sleep(RandomUtil.humanDelay());
                     if (!MessageUtil.checkResultCode(TAG, responseObj)) {
                         Log.error(TAG + "芝麻炼金💳领取攒粒任务[" + taskTitle + "]失败#" + s);
                         continue;
@@ -1659,7 +1693,7 @@ public class AntMember extends ModelTask {
                     recordId = responseObj.getJSONObject("data").getString("recordId");
                     // 任务回调上报（TO_COMPLETE，时序：join→taskFeedback→push）
                     AntMemberRpcCall.feedBackSesameGrainTask(taskTemplateId);
-                    TimeUtil.sleep(200);
+                    TimeUtil.sleep(RandomUtil.humanDelay());
                 }
                 else {
                     if (!toCompleteVO.has("recordId")) {
@@ -1688,7 +1722,7 @@ public class AntMember extends ModelTask {
                 // 收取已完成任务的芝麻粒
                 if (finishAll) {
                     jo = new JSONObject(AntMemberRpcCall.queryCreditFeedback());
-                    TimeUtil.sleep(300);
+                    TimeUtil.sleep(RandomUtil.humanDelay());
                     if (MessageUtil.checkResultCode(TAG, jo) && jo.has("creditFeedbackVOS")) {
                         JSONArray feedbackVOS = jo.getJSONArray("creditFeedbackVOS");
                         for (int j = 0; j < feedbackVOS.length(); j++) {
@@ -1699,7 +1733,7 @@ public class AntMember extends ModelTask {
                             String creditFeedbackId = feedback.getString("creditFeedbackId");
                             String potentialSize = feedback.optString("potentialSize");
                             JSONObject collectRes = new JSONObject(AntMemberRpcCall.collectCreditFeedback(creditFeedbackId));
-                            TimeUtil.sleep(300);
+                            TimeUtil.sleep(RandomUtil.humanDelay());
                             if (MessageUtil.checkResultCode(TAG, collectRes)) {
                                 Log.other("收芝麻粒🙇🏻‍♂️领取[" + taskTitle + "]奖励[芝麻粒*" + potentialSize + "]");
                             }
@@ -1785,12 +1819,12 @@ public class AntMember extends ModelTask {
                 if ("WELFARE_PLUS_ANT_FOREST".equals(taskCode) || "WELFARE_PLUS_ANT_OCEAN".equals(taskCode)) {
                     if ("WELFARE_PLUS_ANT_FOREST".equals(taskCode)) {
                         String forestTaskResponse = AntMemberRpcCall.forestTask();
-                        TimeUtil.sleep(500);
+                        TimeUtil.sleep(RandomUtil.humanDelay());
                         String forestreceiveTaskAward = AntMemberRpcCall.forestreceiveTaskAward();
                     }
                     else if ("WELFARE_PLUS_ANT_OCEAN".equals(taskCode)) {
                         String oceanTaskResponse = AntMemberRpcCall.oceanTask();
-                        TimeUtil.sleep(500);
+                        TimeUtil.sleep(RandomUtil.humanDelay());
                         String oceanreceiveTaskAward = AntMemberRpcCall.oceanreceiveTaskAward();
                     }
                     if (taskBaseInfo != null) {
