@@ -1,0 +1,54 @@
+package io.github.Dragon813.sesame.util.idMap;
+
+import com.fasterxml.jackson.core.type.TypeReference;
+
+import java.util.Collections;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+import io.github.Dragon813.sesame.util.FileUtil;
+import io.github.Dragon813.sesame.util.JsonUtil;
+import io.github.Dragon813.sesame.util.Log;
+
+/** 福利金任务候选缓存：key=任务名，value=任务名 */
+public class WelfareFundTaskListMap {
+
+    private static final Map<String, String> idMap = new ConcurrentHashMap<>();
+    private static final Map<String, String> readOnlyIdMap = Collections.unmodifiableMap(idMap);
+
+    public static Map<String, String> getMap() {
+        return readOnlyIdMap;
+    }
+
+    public static String get(String key) {
+        return idMap.get(key);
+    }
+
+    public synchronized static void add(String key, String value) {
+        idMap.put(key, value);
+    }
+
+    public synchronized static void load() {
+        idMap.clear();
+        try {
+            String body = FileUtil.readFromFile(FileUtil.getWelfareFundTaskListMapFile());
+            if (!body.isEmpty()) {
+                Map<String, String> newMap = JsonUtil.parseObject(body, new TypeReference<Map<String, String>>() {
+                });
+                if (newMap != null) {
+                    idMap.putAll(newMap);
+                }
+            }
+        } catch (Exception e) {
+            Log.printStackTrace(e);
+        }
+    }
+
+    public synchronized static boolean save() {
+        return FileUtil.write2File(JsonUtil.toJsonString(idMap), FileUtil.getWelfareFundTaskListMapFile());
+    }
+
+    public synchronized static void clear() {
+        idMap.clear();
+    }
+}

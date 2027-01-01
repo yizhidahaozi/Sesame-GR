@@ -685,6 +685,30 @@ public class FileUtil {
         return file;
     }
 
+    public static File getGoldenBeansMallItemMapFile() {
+        File file = new File(MAIN_DIRECTORY_FILE, "GoldenBeansMallItem.json");
+        if (file.exists() && file.isDirectory()) {
+            file.delete();
+        }
+        return file;
+    }
+
+    public static File getWelfareFundTaskListMapFile() {
+        File file = new File(MAIN_DIRECTORY_FILE, "WelfareFundTask.json");
+        if (file.exists() && file.isDirectory()) {
+            file.delete();
+        }
+        return file;
+    }
+
+    public static File getMemberAdTaskListMapFile() {
+        File file = new File(MAIN_DIRECTORY_FILE, "MemberAdTask.json");
+        if (file.exists() && file.isDirectory()) {
+            file.delete();
+        }
+        return file;
+    }
+
     public static File getMonopolyTaskListMapFile() {
         File file = new File(MAIN_DIRECTORY_FILE, "MonopolyTask.json");
         if (file.exists() && file.isDirectory()) {

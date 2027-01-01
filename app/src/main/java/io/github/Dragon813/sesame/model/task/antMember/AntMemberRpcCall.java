@@ -1,6 +1,7 @@
 package io.github.Dragon813.sesame.model.task.antMember;
 
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 
 import io.github.Dragon813.sesame.entity.RpcEntity;
@@ -49,6 +50,41 @@ public class AntMemberRpcCall {
     public static String queryAllStatusTaskList() {
         String args = "[{\"sourceBusiness\":\"signInAd\"}]";
         return ApplicationHook.requestString("alipay.antmember.biz.rpc.membertask.h5.queryAllStatusTaskList", args);
+    }
+
+    /* 会员广告任务：申请 → 等待浏览时长 → 完成 */
+    public static String applyAdTask(String adBizId, String adId, int awardNum, JSONObject extMap) {
+        try {
+            JSONObject body = new JSONObject();
+            body.put("adBizId", adBizId);
+            body.put("adId", adId);
+            body.put("awardNum", awardNum);
+            body.put("bizNo", adBizId);
+            body.put("extMap", extMap == null ? new JSONObject() : extMap);
+            body.put("scene", "TASK_WALL");
+            JSONObject sourcePassMap = new JSONObject();
+            sourcePassMap.put("innerSource", "");
+            sourcePassMap.put("source", "mytab");
+            sourcePassMap.put("unid", "");
+            body.put("sourcePassMap", sourcePassMap);
+            body.put("spaceCode", "ant_member_xlight_task");
+            body.put("subScene", "");
+            body.put("userId", "");
+            return ApplicationHook.requestString("com.alipay.amic.memtask.h5.MemTaskAdFacade.applyAdTask", "[" + body + "]");
+        } catch (JSONException e) {
+            return null;
+        }
+    }
+
+    public static String finishAdTask(String bizId) {
+        try {
+            JSONObject body = new JSONObject();
+            body.put("bizId", bizId);
+            body.put("extendInfo", new JSONObject());
+            return ApplicationHook.requestString("com.alipay.adtask.biz.mobilegw.service.task.finish", "[" + body + "]");
+        } catch (JSONException e) {
+            return null;
+        }
     }
 
     /**

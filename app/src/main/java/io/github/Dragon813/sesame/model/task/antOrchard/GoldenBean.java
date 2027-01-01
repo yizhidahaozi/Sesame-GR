@@ -4,6 +4,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 
 import io.github.Dragon813.sesame.model.task.antGame.GameTask;
@@ -78,6 +79,19 @@ public class GoldenBean {
      * @param dailyManureLimit 当日兑换肥料上限（与服务器今日剩余额度看谁低取谁，0=不限制）
      */
     public void run(boolean goldenBeansTask, Set<String> GoldenBeansTaskList, boolean GoldenBeansGameCenter, boolean doExchange, int reserveManure, int dailyManureLimit) {
+        run(goldenBeansTask, GoldenBeansTaskList, GoldenBeansGameCenter, doExchange, reserveManure, dailyManureLimit,
+                null, false);
+    }
+
+    /**
+     * 金豆夺宝主入口（含商城权益兑换）。
+     *
+     * @param mallSelected   商城已勾选权益及每日次数
+     * @param doMallExchange 商城兑换权益
+     */
+    public void run(boolean goldenBeansTask, Set<String> GoldenBeansTaskList, boolean GoldenBeansGameCenter,
+                    boolean doExchange, int reserveManure, int dailyManureLimit,
+                    Map<String, Integer> mallSelected, boolean doMallExchange) {
 
         try {
             String indexStr = GoldenBeanRpcCall.index();
@@ -118,6 +132,10 @@ public class GoldenBean {
                 // 全局监测：肥料换来的金豆也算进抽抽乐进度
                 checkChouchouleGlobal();
             }
+            // 商城目录每天同步一次；兑换受开关与勾选控制
+            JSONObject jarInfo = index.optJSONObject("jarInfo");
+            int jarCount = jarInfo == null ? -1 : jarInfo.optInt("jarCount", -1);
+            GoldenBeansMall.run(mallSelected, doMallExchange, jarCount);
             // 收尾：把三档的当前进度打进日志
             reportChouchouleTasks();
         } catch (Throwable t) {

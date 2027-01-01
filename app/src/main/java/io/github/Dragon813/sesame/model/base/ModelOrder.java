@@ -7,6 +7,7 @@ import io.github.Dragon813.sesame.data.Model;
 import io.github.Dragon813.sesame.model.extensions.ExtensionsHandle;
 import io.github.Dragon813.sesame.model.normal.answerAI.AnswerAI;
 import io.github.Dragon813.sesame.model.normal.base.BaseModel;
+import io.github.Dragon813.sesame.model.task.ancientTree.AncientTree;
 import io.github.Dragon813.sesame.model.task.antDodo.AntDodo;
 import io.github.Dragon813.sesame.model.task.antFarm.AntFarm;
 import io.github.Dragon813.sesame.model.task.antForest.AntForestV2;
@@ -35,6 +36,7 @@ public class ModelOrder {
         clazzList.add(AntStall.class);
         clazzList.add(AntOrchard.class);
         clazzList.add(ProtectEcology.class);
+        clazzList.add(AncientTree.class);
         clazzList.add(AntDodo.class);
         clazzList.add(AntOcean.class);
         clazzList.add(AntSports.class);

@@ -4,6 +4,7 @@ import io.github.Dragon813.sesame.data.ConfigV2;
 import io.github.Dragon813.sesame.entity.AlipayAntForestVitalityTaskList;
 import io.github.Dragon813.sesame.entity.AlipayAntOrchardDrawTaskList;
 import io.github.Dragon813.sesame.entity.AlipayAntOrchardTaskList;
+import io.github.Dragon813.sesame.entity.AlipayGoldenBeansMallItem;
 import io.github.Dragon813.sesame.entity.AlipayGoldenBeansTaskList;
 import io.github.Dragon813.sesame.entity.AlipayMemberCreditSesameTaskList;
 import io.github.Dragon813.sesame.entity.AlipayPlantScene;
@@ -154,6 +155,8 @@ public class AntOrchard extends ModelTask {
     private BooleanModelField goldenBeanExchangeManure;
     private IntegerModelField goldenBeanDailyManureLimit;
     private IntegerModelField goldenBeanReserveManure;
+    private BooleanModelField goldenBeanMallExchange;
+    private SelectAndCountModelField GoldenBeansMallItemList;
     private BooleanModelField receiveOrchardGameStay;
     private BooleanModelField orchardAutoHarvest;
     private BooleanModelField orchardAutoPlant;
@@ -278,12 +281,14 @@ public class AntOrchard extends ModelTask {
         modelFields.addField(goldenBeanExchangeManure = new BooleanModelField("goldenBeanExchangeManure", "金豆夺宝 | 肥料换金豆", false));
         modelFields.addField(goldenBeanDailyManureLimit = new IntegerModelField("goldenBeanDailyManureLimit", "金豆夺宝 | 当日兑换肥料上限(0不限制)", 0, 0, null));
         modelFields.addField(goldenBeanReserveManure = new IntegerModelField("goldenBeanReserveManure", "金豆夺宝 | 剩余肥料下限(0不限制)", 0, 0, null));
+        modelFields.addField(goldenBeanMallExchange = new BooleanModelField("goldenBeanMallExchange", "金豆夺宝 | 商城兑换权益", false));
+        modelFields.addField(GoldenBeansMallItemList = new SelectAndCountModelField("GoldenBeansMallItemList", "金豆夺宝 | 商城可兑列表", new LinkedHashMap<>(), AlipayGoldenBeansMallItem::getList, "请填写每日兑换次数(0为不限)"));
 
         // 设置页分组：父开关开启时展开子项，关闭时收起
         modelFields.bindParent("orchardListTask", "AutoAntOrchardTaskList", "AntOrchardTaskList", "orchardExtraTask");
         modelFields.bindParent("orchardDrawListTask", "AutoAntOrchardDrawTaskList", "AntOrchardDrawTaskList");
         modelFields.bindParent("assistFriend", "assistFriendList");
-        modelFields.bindParent("goldenBeans", "goldenBeansTask", "AutoGoldenBeansTaskList", "GoldenBeansTaskList", "GoldenBeansGameCenter", "goldenBeanExchangeManure", "goldenBeanDailyManureLimit", "goldenBeanReserveManure");
+        modelFields.bindParent("goldenBeans", "goldenBeansTask", "AutoGoldenBeansTaskList", "GoldenBeansTaskList", "GoldenBeansGameCenter", "goldenBeanExchangeManure", "goldenBeanDailyManureLimit", "goldenBeanReserveManure", "goldenBeanMallExchange", "GoldenBeansMallItemList");
         modelFields.bindParent("orchardSpreadManure", "orchardSpreadManureSceneList", "spreadMode", "manureStopThreshold", "useBatchSpread", "orchardChangeSeed");
 
         return modelFields;
@@ -382,7 +387,10 @@ public class AntOrchard extends ModelTask {
             // 金豆夺宝：签到 完成任务 金豆乐园 肥料换金豆
             if (goldenBeans.getValue()) {
                 GoldenBean GoldenBean = new GoldenBean();
-                GoldenBean.run(goldenBeansTask.getValue(), GoldenBeansTaskList.getValue(), GoldenBeansGameCenter.getValue(), goldenBeanExchangeManure.getValue(), goldenBeanReserveManure.getValue(), goldenBeanDailyManureLimit.getValue());
+                GoldenBean.run(goldenBeansTask.getValue(), GoldenBeansTaskList.getValue(), GoldenBeansGameCenter.getValue(),
+                        goldenBeanExchangeManure.getValue(), goldenBeanReserveManure.getValue(), goldenBeanDailyManureLimit.getValue(),
+                        GoldenBeansMallItemList.getValue(),
+                        Boolean.TRUE.equals(goldenBeanMallExchange.getValue()));
             } else if (goldenBeansTask.getValue()) {
                 // 仅开启「金豆完成任务领奖」时，补跑一次只领奖（补领已完成未领取的金豆，不重复做任务）
                 GoldenBean.runClaimOnly();

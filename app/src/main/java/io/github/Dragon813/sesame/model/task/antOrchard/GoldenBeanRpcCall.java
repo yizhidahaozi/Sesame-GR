@@ -1,5 +1,8 @@
 package io.github.Dragon813.sesame.model.task.antOrchard;
 
+import org.json.JSONException;
+import org.json.JSONObject;
+
 import java.util.UUID;
 
 import io.github.Dragon813.sesame.hook.ApplicationHook;
@@ -277,5 +280,64 @@ public class GoldenBeanRpcCall {
     public static String drawGameCenterAward(int batchDrawCount) {
         return ApplicationHook.requestString("com.alipay.charitygamecenter.drawGameCenterAward",
                 "[{\"batchDrawCount\":" + batchDrawCount + ",\"bizType\":\"GOLDENBEAN\",\"requestType\":\"RPC\",\"sceneCode\":\"GOLDENBEAN\",\"source\":\"" + SOURCE + "\",\"version\":\"" + VERSION + "\"}]");
+    }
+
+    // ==================== 金豆商城（芭芭农场金豆罐兑换页） ====================
+    private static final String MALL_SCENE_CODE = "ANTORCHARD_JINDOU_MALL";
+    private static final String MALL_VERSION = "20260901.01";
+
+    private static String mallRequest(String method, JSONObject params) {
+        return ApplicationHook.requestString(method, "[" + params + "]");
+    }
+
+    /** 商城商品列表：itemInfoVOList[].skuModelList[] 带 spuId/skuId/价格与当日可兑次数 */
+    public static String mallItems(int startIndex, int pageSize) {
+        try {
+            JSONObject p = new JSONObject();
+            p.put("bizType", BIZ_TYPE);
+            p.put("pageSize", pageSize);
+            p.put("requestType", "RPC");
+            p.put("sceneCode", MALL_SCENE_CODE);
+            p.put("source", BIZ_TYPE);
+            p.put("startIndex", startIndex);
+            p.put("subChannel", SOURCE);
+            p.put("version", MALL_VERSION);
+            return mallRequest("com.alipay.antiep.itemList", p);
+        } catch (JSONException e) {
+            return null;
+        }
+    }
+
+    /** 商城兑换权益：以 canBuy 判定是否成立，orderNo 用于事后核对 */
+    public static String mallExchange(String spuId, String skuId) {
+        try {
+            JSONObject p = new JSONObject();
+            p.put("bizType", BIZ_TYPE);
+            p.put("requestId", UUID.randomUUID().toString());
+            p.put("sceneCode", MALL_SCENE_CODE);
+            p.put("skuId", skuId);
+            p.put("source", BIZ_TYPE);
+            p.put("spuId", spuId);
+            p.put("version", MALL_VERSION);
+            return mallRequest("com.alipay.antcommonweal.exchange.h5.exchangeBenefit", p);
+        } catch (JSONException e) {
+            return null;
+        }
+    }
+
+    /** 商城兑换订单查询：orderInfos[] 用于兑换后回查是否落单 */
+    public static String mallOrders(int pageNum, int size) {
+        try {
+            JSONObject p = new JSONObject();
+            p.put("bizType", BIZ_TYPE);
+            p.put("pageNum", pageNum);
+            p.put("sceneCode", MALL_SCENE_CODE);
+            p.put("size", size);
+            p.put("source", "antorchard");
+            p.put("version", MALL_VERSION);
+            return mallRequest("com.alipay.antcommonweal.exchange.h5.queryExchangeOrders", p);
+        } catch (JSONException e) {
+            return null;
+        }
     }
 }

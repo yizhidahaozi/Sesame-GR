@@ -17,7 +17,9 @@ import io.github.Dragon813.sesame.data.modelFieldExt.SelectModelField;
 import io.github.Dragon813.sesame.data.task.ModelTask;
 import io.github.Dragon813.sesame.hook.ApplicationHook;
 import io.github.Dragon813.sesame.entity.AlipayAntMemberTaskList;
+import io.github.Dragon813.sesame.entity.AlipayMemberAdTaskList;
 import io.github.Dragon813.sesame.entity.AlipayMemberCreditSesameTaskList;
+import io.github.Dragon813.sesame.entity.AlipayWelfareFundTaskList;
 import io.github.Dragon813.sesame.entity.MemberBenefit;
 import io.github.Dragon813.sesame.entity.PromiseSimpleTemplate;
 import io.github.Dragon813.sesame.model.task.antGame.TaskAlternative;
@@ -89,6 +91,13 @@ public class AntMember extends ModelTask {
     private final ZhuanGongFen zhuanGongFen = new ZhuanGongFen();
     /** 鲸探祈福(数字藏品祈福活动) */
     private final JingTanBlessing jingTanBlessing = new JingTanBlessing();
+    /** 会员广告任务与网商银行福利金 */
+    private BooleanModelField enableMemberAdTask;
+    private SelectModelField MemberAdTaskList;
+    private BooleanModelField welfareFund;
+    private BooleanModelField welfareFundSign;
+    private BooleanModelField welfareFundTask;
+    private SelectModelField WelfareFundTaskList;
     
     @Override
     public ModelFields getFields() {
@@ -125,6 +134,12 @@ public class AntMember extends ModelTask {
         modelFields.addField(enableGoldTicket = new BooleanModelField("enableGoldTicket", "黄金票 | 签到", false));
         modelFields.addField(merchantSignIn = new BooleanModelField("merchantSignIn", "商家服务 | 签到", false));
         modelFields.addField(merchantKMDK = new BooleanModelField("merchantKMDK", "商家服务 | 开门打卡", false));
+        modelFields.addField(enableMemberAdTask = new BooleanModelField("enableMemberAdTask", "会员广告任务 | 开启", false));
+        modelFields.addField(MemberAdTaskList = new SelectModelField("MemberAdTaskList", "会员广告任务 | 黑名单列表", new LinkedHashSet<>(), AlipayMemberAdTaskList::getList));
+        modelFields.addField(welfareFund = new BooleanModelField("welfareFund", "福利金 | 开启", false));
+        modelFields.addField(welfareFundSign = new BooleanModelField("welfareFundSign", "福利金 | 签到", true));
+        modelFields.addField(welfareFundTask = new BooleanModelField("welfareFundTask", "福利金 | 任务", true));
+        modelFields.addField(WelfareFundTaskList = new SelectModelField("WelfareFundTaskList", "福利金任务 | 黑名单列表", new LinkedHashSet<>(), AlipayWelfareFundTaskList::getList));
 
         // 设置页分组：父开关开启时展开子项，关闭时收起
         modelFields.bindParent("AntMemberTask",
@@ -137,6 +152,8 @@ public class AntMember extends ModelTask {
                 "jingTanBlessingVisitFriend", "jingTanBlessingMeditation", "jingTanBlessingTreasure",
                 "jingTanBlessingIncense");
         modelFields.bindParent("enableGameCenter", "gameCenterCashExchange");
+        modelFields.bindParent("enableMemberAdTask", "MemberAdTaskList");
+        modelFields.bindParent("welfareFund", "welfareFundSign", "welfareFundTask", "WelfareFundTaskList");
 
         return modelFields;
     }
@@ -255,6 +272,16 @@ public class AntMember extends ModelTask {
             // 赚工分
             if (zhuanGongFen.getEnabledField().getValue()) {
                 zhuanGongFen.run();
+            }
+            // 会员广告任务（独立开关与黑名单，命中1009即退避）
+            if (Boolean.TRUE.equals(enableMemberAdTask.getValue())) {
+                MemberAdTask.run(MemberAdTaskList.getValue());
+            }
+            // 网商银行福利金（签到+做任务，黑名单候选随任务列表同步）
+            if (Boolean.TRUE.equals(welfareFund.getValue())) {
+                WelfareFund.run(Boolean.TRUE.equals(welfareFundSign.getValue()),
+                        Boolean.TRUE.equals(welfareFundTask.getValue()),
+                        WelfareFundTaskList.getValue());
             }
         }
         catch (Throwable t) {
