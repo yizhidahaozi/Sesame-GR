@@ -24,6 +24,16 @@ public class MerchantServiceRpcCall {
         return zcjViewInvoke("ZCJ_SIGN_IN_EXECUTE");
     }
 
+    // 商家积分首页签到（与真人手动点击一致的业务接口，非视图组件接口，避免裸调视图接口暴露脚本特征）
+    public static String merchantPointHomepageV5() {
+        return ApplicationHook.requestString("alipay.mrchservbase.mrchpoint.sqyj.homepage.v5", "[{}]");
+    }
+
+    public static String merchantPointSignIn(String signScene) {
+        String args = "[{\"signScene\":\"" + signScene + "\"}]";
+        return ApplicationHook.requestString("alipay.mrchservbase.mrchpoint.sqyj.homepage.signin.v1", args);
+    }
+
     public static String taskListQueryV2() {
         return taskListQueryV2("");
     }

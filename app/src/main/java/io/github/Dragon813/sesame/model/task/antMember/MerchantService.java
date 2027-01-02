@@ -56,23 +56,42 @@ public class MerchantService {
             return;
         }
         try {
-            JSONObject jo = new JSONObject(MerchantServiceRpcCall.zcjSignInQuery());
-            if (!MessageUtil.checkSuccess(TAG, jo)) {
+            // 对齐真人手动路径：先打开商家积分首页 → 再点签到（而非裸调视图组件接口）
+            humanDelay(2000, 5000);
+            JSONObject home = new JSONObject(MerchantServiceRpcCall.merchantPointHomepageV5());
+            if (!MessageUtil.checkSuccess(TAG, home)) {
                 return;
-            } jo = jo.getJSONObject("data").getJSONObject("button");
-            // status: UNRECEIVED RECEIVED
-            boolean signed = Objects.equals("RECEIVED", jo.getString("status")); if (!signed) {
-                // 拟人化：查询后停留几秒再点签到，模拟真人看页面再操作
-                humanDelay(3000, 8000);
-                jo = new JSONObject(MerchantServiceRpcCall.zcjSignInExecute());
-                if (MessageUtil.checkSuccess(TAG, jo)) {
-                    jo = jo.getJSONObject("data"); int todayReward = jo.getInt("todayReward");
-                    String widgetName = jo.getString("widgetName");
-                    Log.other("商家服务🏪完成[" + widgetName + "]#获得[" + todayReward + "商家积分]");
-                    signed = true;
+            }
+
+            humanDelay(3000, 8000);
+            JSONObject jo = new JSONObject(MerchantServiceRpcCall.merchantPointSignIn("TASK_LIST_SIGN"));
+            if (!MessageUtil.checkSuccess(TAG, jo)) {
+                // 命中限流(1009/人气太旺)则当日不再重试，避免反复撞风控
+                if (jo.optInt("error") == 1009 || "1009".equals(jo.optString("errorTip"))
+                        || String.valueOf(jo.optString("errorMsg", "")).contains("稍后")
+                        || String.valueOf(jo.optString("resultDesc", "")).contains("频繁")) {
+                    Status.flagToday("zcj::signIn");
+                    Log.record("商家服务🏪签到被限流(1009)，今日不再重试");
+                    return;
                 }
-            } if (signed) {
+                return;
+            }
+            JSONObject data = jo.getJSONObject("data");
+            String signInResult = data.optString("signInResult", data.optString("action", ""));
+            int continuousDay = data.optInt("todayContinuousDay", 0);
+            int todayReward = data.optInt("todayReward", 0);
+            // 已在今天签过（手动或上一轮），返回已领取状态
+            JSONObject button = data.optJSONObject("button");
+            if (button != null && "RECEIVED".equals(button.optString("status"))) {
+                Log.other("商家服务🏪今天已签到（连续第" + continuousDay + "天，今日+" + todayReward + "积分）");
                 Status.flagToday("zcj::signIn");
+                return;
+            }
+            if ("SUCCESS".equals(signInResult) || "toast".equals(signInResult) || data.optBoolean("success", false)) {
+                Log.other("商家服务🏪签到成功（连续第" + continuousDay + "天，今日+" + todayReward + "积分）");
+                Status.flagToday("zcj::signIn");
+            } else {
+                Log.record("商家服务🏪签到返回异常 signInResult=" + signInResult + "，明日再试");
             }
         } catch (Throwable t) {
             Log.error(TAG, "zcjSignIn err:"); Log.printStackTrace(TAG, t);
