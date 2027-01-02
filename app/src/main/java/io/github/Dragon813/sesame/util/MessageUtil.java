@@ -61,6 +61,14 @@ public class MessageUtil {
             if ("394".equals(jo.optString("resultCode")) && "任务未完成,无法领取!".equals(errMsg)) {
                 return;
             }
+            // 1009 风控（访问被拒绝/人气太旺/请验证后继续）是服务端限流，不是代码 bug：
+            // 全天每轮调度都会触发，写进 error/record 会造成刷屏；静默忽略，不影响方法返回值。
+            // 各业务模块自行判断 isSecurityVerify(jo) 做当天退避，这里只负责不刷屏。
+            if (isSecurityVerify(jo) || "访问被拒绝".equals(errMsg)
+                    || (errMsg != null && (errMsg.contains("人气太旺") || errMsg.contains("稍后再试")
+                    || errMsg.contains("操作频繁") || errMsg.contains("验证后继续")))) {
+                return;
+            }
             Log.record(tag + " error:" + errMsg);
             Log.error(errMsg, jo.toString());
         } catch (Throwable t) {

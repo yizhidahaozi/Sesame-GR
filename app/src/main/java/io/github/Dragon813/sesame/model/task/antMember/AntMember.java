@@ -1924,7 +1924,18 @@ public class AntMember extends ModelTask {
     // 消费金签到
     private void signinCalendar() {
         try {
+            // 1009 风控退避：消费金签到接口(consume.gold.task.signin.calendar)已被风控持续拒绝，
+            // 命中后当天不再反复请求，避免每轮调度都撞一次风控、刷屏提示
+            if (Status.hasFlagToday("AntMember::signinCalendar::rateLimited")) {
+                return;
+            }
             JSONObject jo = new JSONObject(AntMemberRpcCall.signinCalendar());
+            if (MessageUtil.isSecurityVerify(jo) || "访问被拒绝".equals(jo.optString("resultDesc"))
+                    || "访问被拒绝".equals(jo.optString("desc"))) {
+                Status.flagToday("AntMember::signinCalendar::rateLimited");
+                Log.other("攒消费金💰签到被风控(1009)，今日不再重试");
+                return;
+            }
             if (!MessageUtil.checkSuccess(TAG, jo)) {
                 return;
             }
