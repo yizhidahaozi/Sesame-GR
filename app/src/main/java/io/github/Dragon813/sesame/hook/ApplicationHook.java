@@ -1188,31 +1188,43 @@ public class ApplicationHook implements IXposedHookLoadPackage, IXposedHookZygot
     }
 
     public static String requestString(RpcEntity rpcEntity) {
-        return rpcBridge.requestString(rpcEntity, 3, -1);
+        return normalizeRpcResult(rpcBridge.requestString(rpcEntity, 3, -1));
     }
 
     public static String requestString(RpcEntity rpcEntity, int tryCount, int retryInterval) {
-        return rpcBridge.requestString(rpcEntity, tryCount, retryInterval);
+        return normalizeRpcResult(rpcBridge.requestString(rpcEntity, tryCount, retryInterval));
     }
 
     public static String requestString(String method, String data) {
         if (rpcBridge == null) {
-            return null;
+            return EMPTY_JSON;
         }
-        return rpcBridge.requestString(method, data);
+        return normalizeRpcResult(rpcBridge.requestString(method, data));
     }
 
     public static String requestString(String method, String data, String relation) {
-        return rpcBridge.requestString(method, data, relation);
+        return normalizeRpcResult(rpcBridge.requestString(method, data, relation));
     }
 
 
     public static String requestString(String method, String data, int tryCount, int retryInterval) {
-        return rpcBridge.requestString(method, data, tryCount, retryInterval);
+        return normalizeRpcResult(rpcBridge.requestString(method, data, tryCount, retryInterval));
     }
 
     public static String requestString(String method, String data, String relation, int tryCount, int retryInterval) {
-        return rpcBridge.requestString(method, data, relation, tryCount, retryInterval);
+        return normalizeRpcResult(rpcBridge.requestString(method, data, relation, tryCount, retryInterval));
+    }
+
+    /**
+     * RPC 结果空安全兜底：宿主会话未就绪/桥接失败时 requestString 会返回 null，
+     * 业务代码普遍直接 new JSONObject(null) 导致 NullPointerException 刷屏。
+     * 统一把 null 归一为 "{}"，让 checkSuccess/checkResultCode 判定失败后优雅跳过，
+     * 而非崩溃。注意：requestRawEnvelope 仍需保留 null（调用方依赖 null 判断真实失败）。
+     */
+    private static final String EMPTY_JSON = "{}";
+
+    private static String normalizeRpcResult(String result) {
+        return result == null ? EMPTY_JSON : result;
     }
 
     /** 原样信封发送（不做字段加工），用于复现手点抓包的真实请求；桥接不支持时返回 null。 */
