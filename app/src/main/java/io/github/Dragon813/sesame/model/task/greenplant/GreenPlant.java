@@ -19,6 +19,7 @@ import io.github.Dragon813.sesame.data.task.ModelTask;
 import io.github.Dragon813.sesame.entity.AlipayGreenPlantTaskList;
 import io.github.Dragon813.sesame.util.ListUtil;
 import io.github.Dragon813.sesame.util.Log;
+import io.github.Dragon813.sesame.util.RandomUtil;
 import io.github.Dragon813.sesame.util.Status;
 
 /**
@@ -80,7 +81,11 @@ public class GreenPlant extends ModelTask {
             return false;
         }
         String today = new SimpleDateFormat("yyyyMMdd").format(new Date());
-        return !today.equals(RuntimeInfo.getInstance().getString(RUN_DATE_KEY));
+        if (today.equals(RuntimeInfo.getInstance().getString(RUN_DATE_KEY))) {
+            return false;
+        }
+        // 随机错峰：每天在 09:00-12:00 之间随机一个时刻才执行，避免与其它模块挤在同一时间点
+        return RandomUtil.reachStaggerTime("GreenPlant::staggerTime", 9, 12);
     }
 
     @Override

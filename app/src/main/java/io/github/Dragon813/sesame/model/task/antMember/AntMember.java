@@ -168,6 +168,11 @@ public class AntMember extends ModelTask {
             Log.other("任务暂停⏸️蚂蚁会员:当前为仅收能量时间");
             return false;
         }
+        // 限时窗口：会员任务/签到/广告浏览避开凌晨风控敏感期，只在 08:00 之后执行
+        if (!TimeUtil.isNowAfterTimeStr("0800")) {
+            Log.other("蚂蚁会员💳当前不在执行窗口(08:00后)，跳过本轮");
+            return false;
+        }
         return true;
     }
     
@@ -1797,9 +1802,15 @@ public class AntMember extends ModelTask {
         try {
             // 调用 AntMemberRpcCall.queryRecommendTask() 获取 JSON 数据
             String response = AntMemberRpcCall.queryRecommendTask();
+            if (response == null || response.isEmpty()) {
+                return;
+            }
             JSONObject jsonResponse = new JSONObject(response);
-            // 获取 taskDetailList 数组
-            JSONArray taskDetailList = jsonResponse.getJSONArray("taskDetailList");
+            // 获取 taskDetailList 数组（接口可能不返回该字段，用 opt 避免异常刷屏）
+            JSONArray taskDetailList = jsonResponse.optJSONArray("taskDetailList");
+            if (taskDetailList == null) {
+                return;
+            }
             // 遍历 taskDetailList
             for (int i = 0; i < taskDetailList.length(); i++) {
                 JSONObject taskDetail = taskDetailList.getJSONObject(i);
@@ -1813,8 +1824,8 @@ public class AntMember extends ModelTask {
                 JSONObject taskMaterial = taskDetail.optJSONObject("taskMaterial");
                 // 获取 taskBaseInfo 对象
                 JSONObject taskBaseInfo = taskDetail.optJSONObject("taskBaseInfo");
-                // 获取 taskCode
-                String taskCode = taskMaterial.optString("taskCode", "");
+                // 获取 taskCode（taskMaterial 可能为 null，需判空）
+                String taskCode = taskMaterial == null ? "" : taskMaterial.optString("taskCode", "");
                 // 根据 taskCode 执行不同的操作
                 if ("WELFARE_PLUS_ANT_FOREST".equals(taskCode) || "WELFARE_PLUS_ANT_OCEAN".equals(taskCode)) {
                     if ("WELFARE_PLUS_ANT_FOREST".equals(taskCode)) {

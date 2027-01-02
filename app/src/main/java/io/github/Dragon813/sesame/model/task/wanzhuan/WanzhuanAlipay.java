@@ -12,6 +12,7 @@ import io.github.Dragon813.sesame.data.modelFieldExt.BooleanModelField;
 import io.github.Dragon813.sesame.data.task.ModelTask;
 import io.github.Dragon813.sesame.hook.ApplicationHook;
 import io.github.Dragon813.sesame.util.Log;
+import io.github.Dragon813.sesame.util.RandomUtil;
 import io.github.Dragon813.sesame.util.Status;
 
 /**
@@ -55,7 +56,11 @@ public class WanzhuanAlipay extends ModelTask {
     @Override
     public Boolean check() {
         // 一天只运行一次：当天已执行过（无论成败）就不再触发
-        return !Status.hasFlagToday("Wanzhuan::ran");
+        if (Status.hasFlagToday("Wanzhuan::ran")) {
+            return false;
+        }
+        // 随机错峰：每天在 10:00-12:00 之间随机一个时刻才执行，避免与其它模块挤在同一时间点
+        return RandomUtil.reachStaggerTime("Wanzhuan::staggerTime", 10, 12);
     }
 
     @Override

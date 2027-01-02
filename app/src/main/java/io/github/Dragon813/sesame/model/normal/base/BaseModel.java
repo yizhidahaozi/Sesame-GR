@@ -197,8 +197,8 @@ public class BaseModel extends Model {
     public ModelFields getFields() {
         ModelFields modelFields = new ModelFields();
         modelFields.addField(stayAwake = new BooleanModelField("stayAwake", "保持唤醒", true));
-        modelFields.addField(checkInterval = new IntegerModelField.MultiplyIntegerModelField("checkInterval", "执行间隔(分钟)", 50, 1, 12 * 60, 60_000));
-        modelFields.addField(execAtTimeList = new ListModelField.ListJoinCommaToStringModelField("execAtTimeList", "定时执行(关闭:-1)", ListUtil.newArrayList("065530", "2359", "24")));
+        modelFields.addField(checkInterval = new IntegerModelField.MultiplyIntegerModelField("checkInterval", "执行间隔(分钟)", 120, 1, 12 * 60, 60_000));
+        modelFields.addField(execAtTimeList = new ListModelField.ListJoinCommaToStringModelField("execAtTimeList", "定时执行(关闭:-1)", ListUtil.newArrayList("0830")));
         modelFields.addField(wakenAtTimeList = new ListModelField.ListJoinCommaToStringModelField("wakenAtTimeList", "定时唤醒(关闭:-1)", ListUtil.newArrayList("0650", "2350")));
         modelFields.addField(energyTime = new ListModelField.ListJoinCommaToStringModelField("energyTime", "只收能量时间(范围)", ListUtil.newArrayList("0700-0731")));
         modelFields.addField(timedTaskModel = new ChoiceModelField("timedTaskModel", "定时任务模式", TimedTaskModel.SYSTEM, TimedTaskModel.nickNames));

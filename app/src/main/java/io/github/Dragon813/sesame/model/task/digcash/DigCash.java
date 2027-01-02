@@ -15,6 +15,7 @@ import io.github.Dragon813.sesame.data.modelFieldExt.BooleanModelField;
 import io.github.Dragon813.sesame.data.modelFieldExt.IntegerModelField;
 import io.github.Dragon813.sesame.data.task.ModelTask;
 import io.github.Dragon813.sesame.util.Log;
+import io.github.Dragon813.sesame.util.RandomUtil;
 import io.github.Dragon813.sesame.util.Status;
 
 /**
@@ -76,7 +77,11 @@ public class DigCash extends ModelTask {
             return false;
         }
         String today = new SimpleDateFormat("yyyyMMdd").format(new Date());
-        return !today.equals(RuntimeInfo.getInstance().getString(RUN_DATE_KEY));
+        if (today.equals(RuntimeInfo.getInstance().getString(RUN_DATE_KEY))) {
+            return false;
+        }
+        // 随机错峰：每天在 14:00-16:00 之间随机一个时刻才执行，与养绿植/玩赚签到错开
+        return RandomUtil.reachStaggerTime("DigCash::staggerTime", 14, 16);
     }
 
     @Override
